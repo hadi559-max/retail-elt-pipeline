@@ -467,15 +467,23 @@ def write_erp(w: World, out_dir: Path, rng: np.random.Generator) -> None:
     plan = [{"month": f"{r.month:%Y-%m}", "territory_id": r.territory_id, "category": r.category, "channel": r.channel,
              "plan_units": round(r.plan_units), "plan_net_revenue": round(r.plan_net_revenue, 2)} for r in g.itertuples()]
     _write_csv(out_dir / "sales_plan_monthly.csv", pd.DataFrame(plan))
-    # opex plan: flat to prior-year actual + 5%
-    op = pd.DataFrame(opex)
-    op["year"] = op.month.str[:4].astype(int)
-    op["mm"] = op.month.str[5:]
+    # opex plan: built from the same forecast as the sales plan, with the usual cost ratios.
+    # Rep exits and the freight surcharge were not known when the plan was set.
+    plan_rev = (d.planned_units * 1.03 * d.planned_price).groupby(d.month).sum()
     oplan = []
-    for year in (2025, 2026):
-        prev = op[op.year == year - 1]
-        for r in prev.itertuples():
-            oplan.append({"month": f"{year}-{r.mm}", "department": r.department, "plan_amount_usd": round(r.amount_usd * 1.05, 2)})
+    for m, r in plan_rev.items():
+        mi = (m.year - 2024) * 12 + m.month - 1
+        year_start = pd.Timestamp(year=m.year, month=1, day=1)
+        planned_reps = w.reps[(pd.to_datetime(w.reps.hire_date) <= m)
+                              & (w.reps.exit_date.isna() | (pd.to_datetime(w.reps.exit_date) >= year_start))]
+        amounts = {
+            DEPARTMENTS[0]: len(planned_reps) * 6200 + r * 0.012,
+            DEPARTMENTS[1]: r * 0.085 * (1.15 if m.month in (1, 11) else 1.0),
+            DEPARTMENTS[2]: r * 0.064,
+            DEPARTMENTS[3]: 118000 * (1 + 0.004 * mi),
+        }
+        for dept, amt in amounts.items():
+            oplan.append({"month": f"{m:%Y-%m}", "department": dept, "plan_amount_usd": round(amt, 2)})
     _write_csv(out_dir / "opex_plan_monthly.csv", pd.DataFrame(oplan))
 
 

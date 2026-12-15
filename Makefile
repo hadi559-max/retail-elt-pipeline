@@ -23,7 +23,7 @@ run:
 	$(PY) -m pipeline all --data-dir data/generated --as-of 2026-11-30T23:59:59Z
 
 dbt:
-	cd dbt && dbt snapshot && dbt build
+	cd dbt && dbt build  # runs the price snapshot in order, after staging
 
 test:
 	$(PY) -m pytest -q

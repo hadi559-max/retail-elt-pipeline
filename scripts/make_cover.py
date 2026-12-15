@@ -1,8 +1,12 @@
 import os
-import psycopg, matplotlib
+
+import matplotlib
+import psycopg
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch
+
 with psycopg.connect(os.getenv("WAREHOUSE_DSN", "postgresql://postgres@localhost:5432/shop")) as c:
     rows = c.execute("""select month, sum(net_revenue), sum(plan_net_revenue) from marts.mart_plan_vs_actual
         where territory_id='T10' and channel='Retail' and month between '2026-01-01' and '2026-11-01' group by 1 order by 1""").fetchall()
@@ -24,7 +28,7 @@ ax.plot(x,act,color=BLUE,lw=2.5,marker="o",ms=8,mec="white",mew=2)
 ax.text(len(months)-0.85,plan[-1],"Plan",color=SEC,fontsize=14,va="center")
 ax.text(len(months)-0.85,act[-1],"Actual",color=INK,fontsize=14,va="center",weight="bold")
 ax.annotate("Distributor loses a chain:\n-40% vs plan from Sep",xy=(8,act[8]),xytext=(3.2,min(act)*0.93),fontsize=13,color=INK,
-            arrowprops=dict(arrowstyle="-",color=SEC,lw=1))
+            arrowprops={"arrowstyle": "-", "color": SEC, "lw": 1})
 ax.set_xticks(list(x)); ax.set_xticklabels(months,fontsize=12,color=SEC)
 ax.tick_params(axis="y",labelsize=12,colors=SEC,length=0); ax.tick_params(axis="x",length=0)
 ax.yaxis.set_major_formatter(lambda v,p:f"${v:.0f}k")

@@ -60,14 +60,14 @@ def brightvale_elt():
         return {"files": len(res), "rows": sum(r.rows for r in res), "new_columns": drift}
 
     freshness = BashOperator(task_id="dbt_source_freshness", bash_command=f"{DBT} source freshness")
-    snapshot = BashOperator(task_id="dbt_snapshot", bash_command=f"{DBT} snapshot")
+    # dbt build runs the price snapshot in dependency order (after staging), so a fresh warehouse works too.
     build = BashOperator(task_id="dbt_build", bash_command=f"{DBT} build --exclude tag:source_audit")
     audits = BashOperator(
         task_id="dbt_source_audits",
         bash_command=f"{DBT} test --select tag:source_audit",  # warnings only: reported, never block the run
     )
 
-    [extract_store_orders(), land_partner_files()] >> load_raw() >> freshness >> snapshot >> build >> audits
+    [extract_store_orders(), land_partner_files()] >> load_raw() >> freshness >> build >> audits
 
 
 brightvale_elt()

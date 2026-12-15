@@ -42,10 +42,9 @@ jobs:
           sleep 5 && curl -sf localhost:8000/health
       - name: Two incremental runs
         run: make run
-      - name: dbt snapshot, build and tests
+      - name: dbt build (models, price snapshot and tests in dependency order)
         run: |
           cd dbt
-          dbt snapshot
           dbt build
       - name: Upload test failure tables summary
         if: always()

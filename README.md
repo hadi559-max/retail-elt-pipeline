@@ -85,7 +85,7 @@ make install
 make generate    # 35 months of source data, about 2 minutes
 make api         # in a second terminal
 make run         # two incremental runs, a month apart
-make dbt         # snapshot + build + all checks
+make dbt         # build, price snapshot and all checks
 make test        # unit tests
 ```
 
