@@ -1,0 +1,132 @@
+version: 2
+models:
+- name: stg_store__order_versions
+  description: One row per order version, with duplicate page copies removed.
+  data_tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - order_id
+        - updated_at
+- name: stg_store__orders
+  description: Latest version of each order.
+  columns:
+  - name: order_id
+    data_tests:
+    - unique
+    - not_null
+  - name: status
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - completed
+          - returned
+          - cancelled
+  - name: ship_state
+    data_tests:
+    - valid_us_state
+    - not_null:
+        config:
+          severity: warn
+- name: stg_store__order_lines
+  columns:
+  - name: order_line_id
+    data_tests:
+    - unique
+    - not_null
+  - name: sku
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_erp__products')
+          field: sku
+  - name: quantity
+    data_tests:
+    - expression_is_true:
+        arguments:
+          expression: quantity > 0
+- name: stg_distributors__shipments
+  description: Distributor sell-in lines, with re-sent files removed.
+  columns:
+  - name: shipment_line_id
+    data_tests:
+    - unique
+    - not_null
+  - name: ship_date
+    description: Comes in as ship_dt from one distributor after June 2026; the loader maps it back.
+    data_tests:
+    - not_null
+  - name: distributor_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_erp__distributors')
+          field: distributor_id
+  - name: sku
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_erp__products')
+          field: sku
+  - name: doc_type
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - INVOICE
+          - CREDIT
+  data_tests:
+  - expression_is_true:
+      name: credit_memos_are_negative_and_invoices_positive
+      arguments:
+        expression: (doc_type = 'CREDIT' and quantity < 0) or (doc_type = 'INVOICE' and quantity > 0)
+- name: stg_marketplace__settlements
+  columns:
+  - name: settlement_line_id
+    data_tests:
+    - unique
+    - not_null
+  - name: sku
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_erp__products')
+          field: sku
+  - name: gross_sales
+    data_tests:
+    - not_null
+    - expression_is_true:
+        arguments:
+          expression: abs(gross_sales - round(units * unit_price, 2)) <= 0.05
+  - name: ship_state
+    data_tests:
+    - valid_us_state
+- name: stg_erp__products
+  columns:
+  - name: sku
+    data_tests:
+    - unique
+    - not_null
+- name: stg_erp__price_history
+  data_tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - sku
+        - valid_from
+- name: stg_erp__territory_zip_map
+  data_tests:
+  - unique_combination:
+      arguments:
+        columns:
+        - state
+        - zip3_from
+- name: stg_crm__field_calls
+  columns:
+  - name: rep_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('stg_crm__field_reps')
+          field: rep_id

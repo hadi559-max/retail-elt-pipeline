@@ -1,0 +1,31 @@
+name: brightvale
+version: "1.0.0"
+config-version: 2
+profile: brightvale
+
+model-paths: ["models"]
+test-paths: ["tests"]
+snapshot-paths: ["snapshots"]
+macro-paths: ["macros"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  brightvale:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: table
+    marts:
+      +schema: marts
+      +materialized: table
+
+data_tests:
+  brightvale:
+    +store_failures: true
+    +schema: test_failures
+
+flags:
+  send_anonymous_usage_stats: false

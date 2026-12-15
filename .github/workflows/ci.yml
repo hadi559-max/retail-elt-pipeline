@@ -1,0 +1,52 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: postgres, POSTGRES_DB: shop}
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      PYTHONPATH: src
+      WAREHOUSE_DSN: postgresql://postgres:postgres@localhost:5432/shop
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: shop
+      STORAGE_BACKEND: local
+      LOCAL_STORE_ROOT: data/lake
+      ORDERS_FILE: data/generated/store_api/orders.jsonl.gz
+      DBT_PROFILES_DIR: dbt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -e ".[dev]"
+      - name: Lint
+        run: ruff check src tests airflow
+      - name: Unit tests (includes loader test against Postgres)
+        run: pytest -q
+      - name: Generate data and start the mock API
+        run: |
+          python -m pipeline generate --data-dir data/generated
+          nohup uvicorn pipeline.mock_api.app:app --port 8000 > api.log 2>&1 &
+          sleep 5 && curl -sf localhost:8000/health
+      - name: Two incremental runs
+        run: make run
+      - name: dbt snapshot, build and tests
+        run: |
+          cd dbt
+          dbt snapshot
+          dbt build
+      - name: Upload test failure tables summary
+        if: always()
+        run: psql -c "select table_name from information_schema.tables where table_schema='test_failures'" || true

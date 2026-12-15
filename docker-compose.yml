@@ -1,0 +1,70 @@
+# Local stack: Postgres warehouse, MinIO (S3 stand-in), the mock store API and Airflow.
+# Start: make up   Then open Airflow at http://localhost:8080 (admin / admin).
+x-env: &pipeline-env
+  STORAGE_BACKEND: s3
+  S3_BUCKET: brightvale-lake
+  S3_ENDPOINT_URL: http://minio:9000
+  AWS_ACCESS_KEY_ID: minioadmin
+  AWS_SECRET_ACCESS_KEY: minioadmin
+  AWS_DEFAULT_REGION: us-east-1
+  STORE_API_URL: http://store-api:8000
+  WAREHOUSE_DSN: postgresql://brightvale:brightvale@warehouse:5432/brightvale
+  PGHOST: warehouse
+  PGUSER: brightvale
+  PGPASSWORD: brightvale
+  PGDATABASE: brightvale
+  DBT_PROFILES_DIR: /opt/brightvale/dbt
+  BRIGHTVALE_DATA_DIR: /opt/brightvale/data/generated
+
+services:
+  warehouse:
+    image: postgres:16
+    environment: {POSTGRES_USER: brightvale, POSTGRES_PASSWORD: brightvale, POSTGRES_DB: brightvale}
+    ports: ["5432:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U brightvale"], interval: 5s, retries: 10}
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports: ["9000:9000", "9001:9001"]
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      sh -c "sleep 3 && mc alias set local http://minio:9000 minioadmin minioadmin && mc mb -p local/brightvale-lake"
+
+  generate:
+    build: .
+    command: python -m pipeline generate --data-dir /opt/brightvale/data/generated
+    volumes: ["./data:/opt/brightvale/data"]
+
+  store-api:
+    build: .
+    depends_on:
+      generate: {condition: service_completed_successfully}
+    command: uvicorn pipeline.mock_api.app:app --host 0.0.0.0 --port 8000
+    environment: {ORDERS_FILE: /opt/brightvale/data/generated/store_api/orders.jsonl.gz, SIMULATED_NOW: "2026-11-30T23:59:59Z"}
+    volumes: ["./data:/opt/brightvale/data"]
+    ports: ["8000:8000"]
+
+  airflow:
+    image: apache/airflow:2.10.5-python3.12
+    depends_on:
+      warehouse: {condition: service_healthy}
+      store-api: {condition: service_started}
+    command: standalone
+    environment:
+      <<: *pipeline-env
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: admin
+      _PIP_ADDITIONAL_REQUIREMENTS: "boto3 psycopg[binary] requests pandas numpy dbt-postgres>=1.8,<2"
+      PYTHONPATH: /opt/brightvale/src
+      DBT_PROJECT_DIR: /opt/brightvale/dbt
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./src:/opt/brightvale/src
+      - ./dbt:/opt/brightvale/dbt
+      - ./data:/opt/brightvale/data
+    ports: ["8080:8080"]

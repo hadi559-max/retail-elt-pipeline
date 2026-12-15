@@ -1,0 +1,48 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Files and API pulls exactly as the sources sent them. Every column is text.
+    schema: raw
+    loaded_at_field: _loaded_at
+    freshness:
+      warn_after: {count: 36, period: hour}
+      error_after: {count: 72, period: hour}
+    tables:
+      - name: _load_manifest
+        description: One row per file loaded, with its SHA-256 and original header.
+        freshness: null
+      - name: store_orders
+        description: Online Store order versions from the store API, one JSON document per row.
+      - name: distributor_shipments
+        description: Weekly sell-in lines from 20 distributors, one CSV per distributor per month.
+      - name: marketplace_settlements
+        description: Monthly marketplace settlement report. Money columns arrive as text like "$1,234.56".
+      - name: crm_field_calls
+      - name: crm_field_reps
+        freshness: null
+      - name: crm_promotions
+        freshness: null
+      - name: crm_marketing_spend
+        freshness: null
+      - name: wms_inventory
+      - name: erp_products
+        freshness: null
+      - name: erp_product_price_history
+        freshness: null
+      - name: erp_product_cost_history
+        freshness: null
+      - name: erp_territories
+        freshness: null
+      - name: erp_territory_zip_map
+        freshness: null
+      - name: erp_distributors
+        freshness: null
+      - name: erp_retail_accounts
+        freshness: null
+      - name: erp_opex_monthly
+        freshness: null
+      - name: erp_opex_plan_monthly
+        freshness: null
+      - name: erp_sales_plan_monthly
+        freshness: null

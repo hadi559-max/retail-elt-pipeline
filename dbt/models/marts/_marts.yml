@@ -1,0 +1,61 @@
+version: 2
+models:
+- name: fct_sales
+  description: One row per sale line across Online Store, Retail and Marketplace.
+  columns:
+  - name: sale_line_id
+    data_tests:
+    - unique
+    - not_null
+  - name: channel
+    data_tests:
+    - accepted_values:
+        arguments:
+          values:
+          - Online Store
+          - Retail
+          - Marketplace
+  - name: sku
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_product')
+          field: sku
+  - name: territory_id
+    data_tests:
+    - relationships:
+        arguments:
+          to: ref('dim_territory')
+          field: territory_id
+  - name: net_revenue
+    data_tests:
+    - not_null
+  - name: cogs
+    description: Units times the unit cost valid on the sale date.
+    data_tests:
+    - not_null
+- name: dim_territory
+  columns:
+  - name: territory_id
+    data_tests:
+    - unique
+    - not_null
+- name: dim_product
+  columns:
+  - name: sku
+    data_tests:
+    - unique
+    - not_null
+- name: mart_pvm_bridge
+  description: Revenue change against the same month last year, split into price, volume, mix, new and lost items.
+  data_tests:
+  - expression_is_true:
+      name: pvm_bridge_adds_up_to_revenue_change
+      arguments:
+        expression: abs(price_effect + volume_effect + mix_effect + new_items_effect + lost_items_effect - revenue_change) < 1
+- name: mart_ebit_monthly
+  columns:
+  - name: month
+    data_tests:
+    - unique
+    - not_null
